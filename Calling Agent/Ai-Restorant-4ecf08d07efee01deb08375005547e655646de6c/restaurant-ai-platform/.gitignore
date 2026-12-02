@@ -1,0 +1,15 @@
+.env
+.venv/
+venv/
+gateway/auth_info_baileys/
+gateway/sessions/
+gateway-private/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+dist/
+backups/
+*.log
+backend/*.db
+gateway/poll-store.json

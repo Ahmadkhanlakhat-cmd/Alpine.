@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <title>Restaurant Calling Agent</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, Segoe UI, system-ui, sans-serif; background:#101820; color:#edf3f5; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 12% 0%,#263f48 0,transparent 42%),#101820; }
+    main { width:min(900px,100%); margin:auto; padding:34px 22px 48px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:18px; margin-bottom:26px; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .mark { display:grid; place-items:center; width:46px; height:46px; border-radius:15px; background:#c6f36b; color:#162025; font-size:23px; }
+    h1 { font-size:20px; margin:0 0 3px; letter-spacing:-.3px; }
+    .sub { color:#a9b9bf; font-size:13px; }
+    .demo { border:1px solid #47616a; border-radius:999px; padding:8px 12px; color:#bfd1d5; font-size:12px; white-space:nowrap; }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 255px; gap:18px; align-items:start; }
+    .panel { background:#19262e; border:1px solid #30424a; border-radius:20px; overflow:hidden; box-shadow:0 20px 65px #0003; }
+    .panel-head { display:flex; align-items:center; justify-content:space-between; padding:17px 19px; border-bottom:1px solid #30424a; }
+    .restaurant { font-weight:650; }
+    .status { display:flex; align-items:center; gap:7px; color:#afc0c5; font-size:12px; }
+    .dot { width:8px;height:8px;border-radius:50%;background:#768890; }
+    .dot.live { background:#c6f36b; box-shadow:0 0 12px #c6f36b88; }
+    #messages { min-height:360px; max-height:53vh; overflow:auto; padding:20px; display:flex; flex-direction:column; gap:13px; }
+    .empty { margin:auto; max-width:300px; text-align:center; color:#9aabb0; line-height:1.6; font-size:14px; }
+    .bubble { padding:11px 14px; border-radius:15px; max-width:82%; line-height:1.48; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; }
+    .assistant { align-self:flex-start; background:#263941; border-bottom-left-radius:5px; }
+    .caller { align-self:flex-end; background:#c6f36b; color:#172127; border-bottom-right-radius:5px; }
+    .controls { display:flex; align-items:center; gap:10px; padding:16px 18px; border-top:1px solid #30424a; }
+    button,select,input { font:inherit; }
+    button { border:0; border-radius:12px; padding:11px 15px; font-weight:650; cursor:pointer; }
+    button:disabled { opacity:.45; cursor:not-allowed; }
+    .primary { background:#c6f36b; color:#172127; }
+    .secondary { background:#2a3b43; color:#ecf3f4; }
+    .end { background:transparent; color:#e7a6a0; border:1px solid #704e4c; margin-left:auto; }
+    .settings { padding:17px; }
+    .settings h2 { font-size:14px; margin:0 0 14px; }
+    label { display:block; color:#afc0c5; font-size:12px; margin:13px 0 7px; }
+    select,input { width:100%; border:1px solid #41545c; background:#111c22; color:#eef4f5; border-radius:10px; padding:10px 11px; outline:none; }
+    select:focus,input:focus { border-color:#c6f36b; }
+    .hint { color:#91a4aa; font-size:12px; line-height:1.55; margin:15px 0 0; }
+    #menuList { margin:12px 0 0; padding-left:18px; }
+    #menuList li { margin:3px 0; }
+    .voice-notice { display:none; padding:10px 11px; margin:12px 0 0; border:1px solid #856943; border-radius:10px; color:#f3d7a7; background:#392f20; font-size:12px; line-height:1.55; }
+    .voice-notice.visible { display:block; }
+    .manual { padding:0 18px 17px; display:flex; gap:8px; }
+    .manual input { flex:1; }
+    .footer { color:#83979e; font-size:11px; line-height:1.55; margin:13px 3px 0; }
+    @media(max-width:760px) { main{padding:20px 13px 32px} .layout{grid-template-columns:1fr} .settings{order:-1} #messages{min-height:290px;max-height:45vh} .demo{display:none} }
+    @media(max-width:480px) { header{margin-bottom:15px} .brand{gap:9px} h1{font-size:18px} .mark{width:40px;height:40px} .panel{border-radius:16px} .panel-head{padding:14px} .controls{padding:13px;gap:7px;flex-wrap:wrap} button{padding:10px 12px} .end{margin-left:0} .bubble{max-width:92%;font-size:13px} .settings{padding:14px} .manual{padding:0 13px 14px} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><div class="mark" aria-hidden="true">☎</div><div><h1>Restaurant Calling Agent</h1><div class="sub">Voice ordering demo</div></div></div>
+    <div class="demo">English · Urdu</div>
+  </header>
+  <div class="layout">
+    <section class="panel" aria-label="Call conversation">
+      <div class="panel-head"><div class="restaurant" id="restaurantName">No call in progress</div><div class="status"><span id="statusDot" class="dot"></span><span id="statusText">Ready</span></div></div>
+      <div id="messages" aria-live="polite"><div class="empty" id="empty">Start a call and speak in English. The agent stops talking if you speak over it, then listens to you.</div></div>
+      <div class="controls"><button id="startBtn" class="primary">Start demo call</button><button id="listenBtn" class="secondary" disabled>Speak</button><button id="stopBtn" class="end" disabled>End call</button></div>
+      <form id="manualForm" class="manual"><input id="manualText" placeholder="Or type a caller response…" aria-label="Caller response"><button class="secondary" type="submit" id="sendBtn" disabled>Send</button></form>
+    </section>
+    <aside class="panel settings">
+      <h2>Call settings</h2>
+      <label for="number">Restaurant destination</label><select id="number"></select>
+      <label for="category">Menu category</label><select id="category"><option value="">All categories</option></select>
+      <ul id="menuList" class="hint"></ul>
+      <p class="hint" id="voiceHint">Items come from the restaurant database. Pick a category to filter them. The agent stays quiet until you finish speaking.</p>
+      <p class="voice-notice" id="voiceNotice" role="status"></p>
+    </aside>
+  </div>
+  <p class="footer">Browser voice demo; it does not answer a public phone line. English and Urdu are recognized in the browser. Urdu is spoken by the local voice, and English by the device voice. Confirmed orders are saved in the Restaurant AI Platform only when the item is on the live menu.</p>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const recognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null, callId = null, callEpoch = 0, active = false, starting = false, speaking = false, turnPending = false, recognizing = false, customerTalking = false, speechEpoch = 0, lastSpoken = '', lastCustomer = '', pendingText = '', currentAudio = null, currentAudioUrl = null, speechController = null, agentLanguage = 'en';
+  const msgBox = $('messages');
+
+  function status(text, live = false) { $('statusText').textContent = text; $('statusDot').classList.toggle('live', live); }
+  function addMessage(text, role) {
+    $('empty')?.remove();
+    const node = document.createElement('div'); node.className = `bubble ${role}`; node.textContent = text;
+    if (/[\u0600-\u06ff\u0750-\u077f]/.test(text)) { node.dir = 'rtl'; node.lang = 'ur'; }
+    msgBox.appendChild(node); msgBox.scrollTop = msgBox.scrollHeight;
+  }
+  function setActive(value) {
+    active = value; $('startBtn').disabled = value; $('listenBtn').disabled = !value || !recognitionCtor;
+    $('sendBtn').disabled = !value; $('stopBtn').disabled = !value; $('number').disabled = value; $('category').disabled = value;
+    if (!value) status('Ready');
+  }
+  function setAgentLanguage() {
+    agentLanguage = 'en';
+    if (recognition) recognition.lang = 'en-US';
+  }
+  function getVoicesWhenReady() {
+    if (!('speechSynthesis' in window)) return Promise.resolve([]);
+    const current = window.speechSynthesis.getVoices();
+    if (current.length) return Promise.resolve(current);
+    return new Promise(resolve => {
+      let finished = false;
+      const done = () => { if (!finished) { finished = true; resolve(window.speechSynthesis.getVoices()); } };
+      window.speechSynthesis.addEventListener('voiceschanged', done, {once:true});
+      setTimeout(done, 1200);
+    });
+  }
+  function findVoice(voices, language) {
+    const tags = ({ur:['ur-PK','ur'], pa:['pa-PK','pa-IN','pa'], roman:['en','ur-PK','ur'], en:['en-US','en-PK','en']})[language] || ['en'];
+    for (const tag of tags) {
+      const found = voices.find(v => v.lang.toLowerCase() === tag.toLowerCase()) ||
+        voices.find(v => v.lang.toLowerCase().startsWith(tag.toLowerCase() + '-'));
+      if (found) return found;
+    }
+    // Punjabi is displayed in Shahmukhi, which an Urdu voice can read even
+    // when a dedicated Punjabi voice is unavailable.
+    if (language === 'pa') return voices.find(v => /^ur(-|$)/i.test(v.lang)) || null;
+    return null;
+  }
+  function words(text) {
+    return (text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(word => word.length > 1);
+  }
+  function isEcho(text) {
+    const heard = words(text);
+    const said = words(lastSpoken);
+    if (heard.length < 6 || said.length < 6) return false;
+    const saidSet = new Set(said);
+    const heardSet = new Set(heard);
+    const covered = said.filter(word => heardSet.has(word)).length / said.length;
+    const same = heard.filter(word => saidSet.has(word)).length / heard.length;
+    return covered >= 0.65 && same >= 0.65;
+  }
+  function speakWithBrowser(text, thisSpeech, preferredVoice = null) {
+    if (!('speechSynthesis' in window) || thisSpeech !== speechEpoch) return false;
+    const voice = preferredVoice || findVoice(window.speechSynthesis.getVoices(), 'en');
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 1.05;
+    if (voice) utterance.voice = voice;
+    utterance.onstart = () => {
+      if (thisSpeech !== speechEpoch || customerTalking) { window.speechSynthesis.cancel(); return; }
+      speaking = true;
+      status('Speaking', true);
+    };
+    utterance.onend = () => {
+      if (thisSpeech !== speechEpoch) return;
+      speaking = false;
+      if (customerTalking) return;
+      if (active && !turnPending) startRecognition();
+      else if (!active) status('Ready');
+    };
+    utterance.onerror = () => {
+      if (thisSpeech !== speechEpoch) return;
+      speaking = false;
+      if (!customerTalking && active && !turnPending) startRecognition();
+    };
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+    return true;
+  }
+  function stopSpeaking() {
+    speechEpoch++;
+    speechController?.abort(); speechController = null;
+    window.speechSynthesis?.cancel();
+    if (currentAudio) { currentAudio.onended = null; currentAudio.onerror = null; currentAudio.pause(); currentAudio = null; }
+    if (currentAudioUrl) { URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
+    speaking = false;
+  }
+  async function speak(text) {
+    if (customerTalking) return;
+    stopSpeaking();
+    const thisSpeech = speechEpoch;
+    if (!('speechSynthesis' in window)) { status(active ? 'Listening' : 'Ready', active); if (active) setTimeout(startRecognition, 120); return; }
+    const voices = await getVoicesWhenReady();
+    if (thisSpeech !== speechEpoch || customerTalking) return;
+    $('voiceNotice').classList.remove('visible');
+    speakWithBrowser(text, thisSpeech, findVoice(voices, 'en'));
+  }
+  function makeRecognition() {
+    if (!recognitionCtor) return;
+    recognition = new recognitionCtor();
+    recognition.lang = 'en-US';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => { recognizing = true; if (!customerTalking) status(speaking ? 'Speaking' : 'Listening', true); };
+    recognition.onresult = (event) => {
+      let interim = '', finalText = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const chunk = event.results[i][0].transcript.trim();
+        if (event.results[i].isFinal) finalText = `${finalText} ${chunk}`.trim();
+        else interim = `${interim} ${chunk}`.trim();
+      }
+      const live = `${finalText} ${interim}`.trim();
+      if (!live || isEcho(live)) return;
+      customerTalking = true;
+      pendingText = live;
+      if (speaking) stopSpeaking();
+      status('Listening', true);
+    };
+    recognition.onerror = (event) => {
+      recognizing = false;
+      if (!active) return;
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        status('Microphone blocked. Allow the microphone, then press Speak.');
+        $('voiceNotice').textContent = 'The browser blocked the microphone. Allow it in the address bar, then press Speak. You can also type the order.';
+        $('voiceNotice').classList.add('visible');
+        return;
+      }
+      if (event.error !== 'aborted' && !turnPending && !speaking) setTimeout(startRecognition, 400);
+    };
+    recognition.onend = () => {
+      recognizing = false;
+      const said = pendingText.trim();
+      pendingText = '';
+      customerTalking = false;
+      if (said && !isEcho(said) && active && !turnPending) sendTurn(said);
+      else if (active && !turnPending && !speaking) setTimeout(startRecognition, 250);
+    };
+  }
+  function startRecognition() {
+    if (!active || !recognition || turnPending || recognizing) return;
+    try { recognition.lang = 'en-US'; recognition.start(); }
+    catch (_) { if (!turnPending) status(speaking ? 'Speaking — talk to interrupt' : 'Listening', true); }
+  }
+  function listen() { startRecognition(); }
+  async function sendTurn(text) {
+    const cleaned = text.trim();
+    if (!active || !callId || !cleaned || turnPending || isEcho(cleaned)) return;
+    if (words(cleaned).join(' ') === words(lastCustomer).join(' ')) return;
+    lastCustomer = cleaned;
+    turnPending = true;
+    const thisCall = callEpoch;
+    $('sendBtn').disabled = true;
+    try { recognition?.stop(); } catch (_) {}
+    addMessage(cleaned, 'caller'); status('Thinking…', true);
+    $('manualText').value = '';
+    try {
+      const response = await fetch(`/calls/${encodeURIComponent(callId)}/turn`, {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:cleaned})});
+      const data = await response.json(); if (thisCall !== callEpoch) return; if (!response.ok) throw new Error(data.detail || 'Could not process the response');
+      setAgentLanguage();
+      if (!data.reply || data.reply === "I'm listening." || data.reply === lastSpoken) {
+        status('Listening', true);
+        return;
+      }
+      addMessage(data.reply, 'assistant');
+      lastSpoken = data.reply;
+      if (data.state === 'submitted' || data.state === 'cancelled' || data.state === 'closed') {
+        active = false; $('startBtn').disabled = false; $('listenBtn').disabled = true; $('sendBtn').disabled = true; $('stopBtn').disabled = true; $('number').disabled = false;
+        speak(data.reply); return;
+      }
+      speak(data.reply);
+    } catch (error) { if (thisCall === callEpoch) { addMessage(`The agent could not continue: ${error.message}`, 'assistant'); status('Connection issue'); } }
+    finally {
+      if (thisCall === callEpoch) {
+        turnPending = false;
+        $('sendBtn').disabled = !active;
+      }
+    }
+  }
+  async function loadRestaurants() {
+    try {
+      const response = await fetch('/restaurants'); const list = await response.json();
+      if (!response.ok) throw new Error(list.detail || 'Could not connect to the restaurant platform');
+      for (const item of list) { const option = document.createElement('option'); option.value = item.called_number; option.textContent = item.name; $('number').appendChild(option); }
+      if (!list.length) $('number').innerHTML = '<option value="">No restaurant phone numbers configured</option>';
+    } catch (error) {
+      $('number').innerHTML = '<option value="">Platform connection required</option>';
+      $('voiceNotice').textContent = error.message;
+      $('voiceNotice').classList.add('visible');
+    }
+  }
+  $('startBtn').addEventListener('click', async () => {
+    if (!$('number').value || starting) return;
+    starting = true; $('startBtn').disabled = true;
+    stopSpeaking();
+    const thisCall = ++callEpoch;
+    try {
+      const response = await fetch('/calls', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({called_number:$('number').value, category:$('category').value})});
+      const data = await response.json(); if (thisCall !== callEpoch) return; if (!response.ok) throw new Error(data.detail || 'Could not start a call');
+      callId = data.call_id; $('restaurantName').textContent = data.restaurant; setAgentLanguage(); setActive(true); makeRecognition();
+      lastSpoken = data.reply; lastCustomer = '';
+      addMessage(data.reply, 'assistant'); speak(data.reply);
+    } catch (error) { if (thisCall === callEpoch) status(error.message); }
+    finally { starting = false; if (!active) $('startBtn').disabled = false; }
+  });
+  $('listenBtn').addEventListener('click', listen);
+  $('stopBtn').addEventListener('click', () => {
+    callEpoch++; turnPending = false; active = false; recognizing = false;
+    try { recognition?.abort(); } catch (_) {}
+    stopSpeaking();
+    setActive(false);
+    $('restaurantName').textContent = 'Call ended';
+  });
+  $('manualForm').addEventListener('submit', event => { event.preventDefault(); sendTurn($('manualText').value); });
+  async function loadCategories() {
+    const select = $('category');
+    const number = $('number').value;
+    const previous = select.value;
+    select.innerHTML = '<option value="">All categories</option>';
+    if (!number) { renderMenu(null); return; }
+    try {
+      const response = await fetch(`/categories?called_number=${encodeURIComponent(number)}`);
+      const list = await response.json();
+      if (!response.ok) throw new Error(list.detail || 'Could not load categories from the database');
+      for (const item of list) {
+        const option = document.createElement('option');
+        option.value = item.name;
+        option.textContent = item.name;
+        select.appendChild(option);
+      }
+      if ([...select.options].some(option => option.value === previous)) select.value = previous;
+    } catch (error) {
+      $('voiceNotice').textContent = error.message;
+      $('voiceNotice').classList.add('visible');
+    }
+    await loadMenu();
+  }
+  function renderMenu(payload) {
+    const list = $('menuList');
+    list.innerHTML = '';
+    if (!payload) return;
+    const title = document.createElement('li');
+    title.textContent = payload.category
+      ? `${payload.count} database items in ${payload.category}`
+      : `${payload.count} available database items`;
+    list.appendChild(title);
+    for (const item of payload.items.slice(0, 8)) {
+      const row = document.createElement('li');
+      row.textContent = item.sizes?.length ? `${item.name} (${item.sizes.join(', ')})` : item.name;
+      list.appendChild(row);
+    }
+  }
+  async function loadMenu() {
+    const number = $('number').value;
+    if (!number) { renderMenu(null); return; }
+    try {
+      const params = new URLSearchParams({called_number: number, category: $('category').value});
+      const response = await fetch(`/menu?${params}`);
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || 'Could not load the menu');
+      renderMenu(payload);
+    } catch (error) {
+      renderMenu(null);
+      $('voiceNotice').textContent = error.message;
+      $('voiceNotice').classList.add('visible');
+    }
+  }
+  if (!recognitionCtor) { $('listenBtn').hidden = true; $('voiceHint').textContent = 'This browser cannot hear speech. Use Chrome or Edge, or type the order below.'; }
+  $('number').addEventListener('change', loadCategories);
+  $('category').addEventListener('change', loadMenu);
+  loadRestaurants().then(loadCategories);
+})();
+</script>
+</body>
+</html>
